@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, send_file, abort, g
+from flask import Flask, render_template, request, redirect, send_from_directory
 from datetime import date,timedelta, datetime
 from calendar import monthrange
 from db import get_connection
@@ -133,36 +133,36 @@ def get_events():
 
 
 
-SETLIST_FOLDER = os.path.join(
-    app.static_folder,
-    "img",
-    "setlists"
+# Dossier où sont rangés les PDF (setlists et partitions).
+# - Par défaut (Render) : static/img, comme avant.
+# - Sur alwaysdata : variable d'environnement DOSSIER_FICHIERS, un dossier
+#   hors du code, pour que les PDF ne soient jamais écrasés par une mise à jour.
+DOSSIER_FICHIERS = os.environ.get(
+    "DOSSIER_FICHIERS",
+    os.path.join(app.static_folder, "img")
 )
+SETLIST_FOLDER = os.path.join(DOSSIER_FICHIERS, "setlists")
+PARTITION_FOLDER = os.path.join(DOSSIER_FICHIERS, "partitions")
+os.makedirs(SETLIST_FOLDER, exist_ok=True)
+os.makedirs(PARTITION_FOLDER, exist_ok=True)
+
 
 def get_setlist_filename(event_date):
     filename = f"setlist_{event_date.replace('-', '')}.pdf"
-    path = os.path.join(
-        "static",
-        "img",
-        "setlists",
-        filename
-    )
-    if os.path.exists(path):
+    if os.path.exists(os.path.join(SETLIST_FOLDER, filename)):
         return filename
     return None
 
 
+@app.route("/fichiers/setlists/<path:filename>")
+def fichier_setlist(filename):
+    return send_from_directory(SETLIST_FOLDER, filename)
 
 
+@app.route("/fichiers/partitions/<path:filename>")
+def fichier_partition(filename):
+    return send_from_directory(PARTITION_FOLDER, filename)
 
-
-
-PARTITION_FOLDER = os.path.join(
-    "static",
-    "img",
-    "partitions"
-)
-os.makedirs(PARTITION_FOLDER, exist_ok=True)
 
 def normalize_text(text):
     text = text.strip().lower()
@@ -627,8 +627,6 @@ def upload_setlist(event_id):
 
     if not event:
         return redirect("/admin/setlists")
-
-    os.makedirs(SETLIST_FOLDER, exist_ok=True)
 
     filename = f"setlist_{event['date'].replace('-','')}.pdf" 
     filepath = os.path.join(SETLIST_FOLDER, filename)

@@ -52,8 +52,8 @@
                     <p>
                         <a class="button"
                            href="{{ url_for(
-                               'static',
-                               filename='img/setlists/' ~ concert['setlist_filename']
+                               'fichier_setlist',
+                               filename=concert['setlist_filename']
                            ) }}"
                            target="_blank">
                             <span class="material-symbols-outlined">picture_as_pdf</span>

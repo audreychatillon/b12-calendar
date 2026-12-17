@@ -1,0 +1,102 @@
+# Installer le calendrier B12 sur alwaysdata
+
+Ce guide installe une **deuxième copie** du calendrier sur alwaysdata.
+Le calendrier sur Render continue de fonctionner normalement pendant ce temps.
+La bascule (étape 7) ne se fait que quand tout est testé.
+
+Dans les commandes, remplace `COMPTE` par le nom de ton compte alwaysdata.
+
+---
+
+## 1. Créer le compte
+
+1. Créer un compte sur alwaysdata et choisir l'offre **Public Cloud – Small** (50 Go).
+2. Dans **Accès distant > SSH**, activer l'accès SSH avec mot de passe pour l'utilisateur principal.
+
+## 2. Créer la base de données
+
+1. **Bases de données > PostgreSQL > Ajouter une base de données**.
+   Nom proposé : `COMPTE_b12`.
+2. Dans **Bases de données > PostgreSQL > Utilisateurs**, noter l'utilisateur et son mot de passe.
+3. L'adresse de connexion (à garder pour plus tard, **ne jamais la mettre sur GitHub**) a cette forme :
+
+   ```
+   postgresql://UTILISATEUR:MOT_DE_PASSE@postgresql-COMPTE.alwaysdata.net/COMPTE_b12
+   ```
+
+## 3. Installer le code
+
+Se connecter en SSH (`ssh COMPTE@ssh-COMPTE.alwaysdata.net`), puis :
+
+```bash
+git clone https://github.com/audreychatillon/b12-calendar.git
+cd b12-calendar
+git checkout claude/project-thread-yls4re   # la branche de test
+
+python -m venv ~/b12-env
+~/b12-env/bin/pip install -r requirements.txt
+```
+
+## 4. Préparer le dossier des PDF
+
+Les PDF (setlists et partitions) sont rangés **hors du code**, dans `~/donnees-b12`.
+Ainsi une mise à jour du code ne les écrase jamais, et il y a 50 Go de place.
+
+```bash
+mkdir -p ~/donnees-b12/setlists ~/donnees-b12/partitions
+cp ~/b12-calendar/static/img/setlists/*.pdf   ~/donnees-b12/setlists/
+cp ~/b12-calendar/static/img/partitions/*.pdf ~/donnees-b12/partitions/
+```
+
+Pour ajouter beaucoup de partitions d'un coup, on peut aussi les déposer
+dans ce dossier par SFTP (FileZilla, avec les mêmes identifiants que SSH).
+
+## 5. Copier les données de Neon vers alwaysdata
+
+Toujours en SSH. L'adresse Neon se trouve dans Render (variable `DATABASE_URL`)
+ou dans le tableau de bord Neon.
+
+```bash
+# 1. Créer les tables
+psql "ADRESSE_ALWAYSDATA" -f ~/b12-calendar/schema.sql
+
+# 2. Copier les données (sans recréer les tables)
+pg_dump --data-only --no-owner --no-privileges "ADRESSE_NEON" | psql "ADRESSE_ALWAYSDATA"
+```
+
+Pour un test, cette copie peut être refaite autant de fois que nécessaire :
+il suffit de vider la base alwaysdata avant
+(`psql "ADRESSE_ALWAYSDATA" -c "DROP TABLE partitions, morceaux, presences, evenements, membres"`),
+puis de relancer les deux commandes. **Neon n'est jamais modifié** par ces commandes.
+
+## 6. Créer le site
+
+**Web > Sites > Ajouter un site** :
+
+| Champ | Valeur |
+|---|---|
+| Adresses | `COMPTE.alwaysdata.net` (adresse de test fournie) |
+| Type | **Python WSGI** |
+| Chemin de l'application | `/home/COMPTE/b12-calendar/wsgi.py` |
+| Répertoire de travail | `/home/COMPTE/b12-calendar` |
+| Répertoire du virtualenv | `/home/COMPTE/b12-env` |
+| Variables d'environnement | `DATABASE_URL=ADRESSE_ALWAYSDATA`<br>`DOSSIER_FICHIERS=/home/COMPTE/donnees-b12` |
+
+Enregistrer, puis ouvrir `https://COMPTE.alwaysdata.net` pour tester.
+En cas de souci, les erreurs sont dans `~/admin/logs/uwsgi/`.
+
+## Mettre à jour le site après une modification du code
+
+```bash
+cd ~/b12-calendar && git pull
+~/b12-env/bin/pip install -r requirements.txt
+```
+
+Puis **Web > Sites > (le site) > Redémarrer**.
+
+## 7. La bascule (quand tout est validé)
+
+1. Prévenir le groupe de ne rien modifier pendant 10 minutes.
+2. Refaire l'étape 5 pour avoir les dernières inscriptions.
+3. Partager la nouvelle adresse (ou y brancher un nom de domaine).
+4. Garder Render et Neon quelques semaines en secours, puis les supprimer.
