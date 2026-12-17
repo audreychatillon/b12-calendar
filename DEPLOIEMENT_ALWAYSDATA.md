@@ -100,6 +100,19 @@ dans le site et redémarre-le.
 Enregistrer, puis ouvrir `https://COMPTE.alwaysdata.net` pour tester.
 En cas de souci, les erreurs sont dans `~/admin/logs/uwsgi/`.
 
+## 6 bis. Le nom de domaine `b12.audch.fr`
+
+1. **Domaines > Ajouter un domaine** : `audch.fr`.
+   - Acheté chez alwaysdata : rien d'autre à faire, les réglages DNS sont automatiques.
+   - Acheté ailleurs : chez ce vendeur, remplacer les serveurs DNS par
+     `dns1.alwaysdata.com` et `dns2.alwaysdata.com` (prise en compte en quelques heures).
+2. **Web > Sites**, modifier le site du calendrier, et dans **Adresses** ajouter
+   `b12.audch.fr` (garder `auch.alwaysdata.net` pendant les tests).
+3. Le certificat HTTPS (le cadenas) est créé automatiquement par alwaysdata
+   au bout de quelques minutes : vérifier dans **Web > SSL > Certificats**.
+4. Le lien admin devient : `https://b12.audch.fr/admin?cle=TA_CLE_ADMIN`
+   (à rouvrir une fois sur chaque appareil, car c'est une nouvelle adresse).
+
 ## Mettre à jour le site après une modification du code
 
 ```bash
@@ -133,7 +146,7 @@ Compter 15 minutes. Remplacer `ADRESSE_NEON` et `ADRESSE_ALWAYSDATA` comme à l'
 4. **Mettre l'ancien site en pause** : sur Render, ouvrir le service, **Settings > Suspend Web Service**.
    Personne ne peut plus répondre sur l'ancien lien par erreur. C'est réversible (**Resume**).
 
-5. **Envoyer le nouveau lien au groupe** (ou le nom de domaine, une fois branché).
+5. **Envoyer le nouveau lien au groupe** : `https://b12.audch.fr`.
 
 6. **Passer sur la version principale du code** : fusionner la pull request sur GitHub, puis dans le terminal :
 
