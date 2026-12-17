@@ -111,7 +111,36 @@ Puis **Web > Sites > (le site) > Redémarrer**.
 
 ## 7. La bascule (quand tout est validé)
 
-1. Prévenir le groupe de ne rien modifier pendant 10 minutes.
-2. Refaire l'étape 5 pour avoir les dernières inscriptions.
-3. Partager la nouvelle adresse (ou y brancher un nom de domaine).
-4. Garder Render et Neon quelques semaines en secours, puis les supprimer.
+Compter 15 minutes. Remplacer `ADRESSE_NEON` et `ADRESSE_ALWAYSDATA` comme à l'étape 5.
+
+**Attention :** l'étape 2 remplace tout ce qui a été saisi sur alwaysdata pendant les tests
+(événements, inscriptions de test) par les vraies données de Neon. Les PDF ne sont pas touchés.
+
+1. **Prévenir le groupe** : « Pas d'inscription sur le calendrier pendant 15 minutes. »
+
+2. **Recopier les données à jour** (dans le terminal alwaysdata) :
+
+   ```bash
+   psql "ADRESSE_ALWAYSDATA" -c "TRUNCATE presences, partitions, morceaux, evenements, membres RESTART IDENTITY CASCADE"
+   pg_dump --data-only --no-owner --no-privileges "ADRESSE_NEON" | psql "ADRESSE_ALWAYSDATA"
+   ```
+
+   Vérifier dans les lignes `COPY` que les nombres correspondent à peu près à ceux du premier essai
+   (plus les nouvelles réponses).
+
+3. **Vérifier** sur le nouveau site que les dernières inscriptions apparaissent.
+
+4. **Mettre l'ancien site en pause** : sur Render, ouvrir le service, **Settings > Suspend Web Service**.
+   Personne ne peut plus répondre sur l'ancien lien par erreur. C'est réversible (**Resume**).
+
+5. **Envoyer le nouveau lien au groupe** (ou le nom de domaine, une fois branché).
+
+6. **Passer sur la version principale du code** : fusionner la pull request sur GitHub, puis dans le terminal :
+
+   ```bash
+   cd ~/b12-calendar && git checkout main && git pull
+   ```
+
+   et **Web > Sites > Redémarrer**.
+
+7. Garder Render (suspendu) et Neon quelques semaines en secours, puis les supprimer.
