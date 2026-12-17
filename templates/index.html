@@ -95,11 +95,11 @@
         	    </div>
 
         	    <div class="info">
-        	        <a href="/edit/{{ event['id'] }}" class="event-link">
+        	        {% if est_admin %}<a href="/edit/{{ event['id'] }}" class="event-link">{% else %}<div class="event-link">{% endif %}
         	            {{ format_date_short(event["date"]) }} à {{ event["heure"] }}<br>
         	            <b>{{ event["titre"] }}</b><br>
         	            {{ event["lieu"] }}
-        	        </a>
+        	        {% if est_admin %}</a>{% else %}</div>{% endif %}
         	    </div>
 
         	    <div class="actions-bottom">
@@ -202,10 +202,12 @@ function toggle(type,id) {
         <span>Agenda</span>
     </a>
 
+    {% if est_admin %}
     <a href="/add" class="nav-item">
         <span class="material-symbols-outlined">calendar_add_on</span>
         <span>Ajouter</span>
     </a>
+    {% endif %}
 
     <a href="/inscription" class="nav-item">
         <span class="material-symbols-outlined">how_to_reg</span>
@@ -217,10 +219,12 @@ function toggle(type,id) {
         <span>Partitions</span>
     </a>
 
+    {% if est_admin %}
     <a href="/admin" class="nav-item">
         <span class="material-symbols-outlined">shield_person</span>
         <span>Admin</span>
     </a>
+    {% endif %}
 
 </nav>
 

@@ -80,7 +80,22 @@ puis de relancer les deux commandes. **Neon n'est jamais modifié** par ces comm
 | Chemin de l'application | `/home/COMPTE/b12-calendar/wsgi.py` |
 | Répertoire de travail | `/home/COMPTE/b12-calendar` |
 | Répertoire du virtualenv | `/home/COMPTE/b12-env` |
-| Variables d'environnement | `DATABASE_URL=ADRESSE_ALWAYSDATA`<br>`DOSSIER_FICHIERS=/home/COMPTE/donnees-b12` |
+| Variables d'environnement | `DATABASE_URL=ADRESSE_ALWAYSDATA`<br>`DOSSIER_FICHIERS=/home/COMPTE/donnees-b12`<br>`ADMIN_CLE=UNE_CLE_SECRETE` (une suite de lettres et chiffres que toi seule connais) |
+
+### Le lien admin
+
+Les musiciens n'ont **jamais** rien à saisir : calendrier, inscription et partitions
+restent libres d'accès. Seules les pages Ajouter, Modifier et Admin sont réservées.
+
+Pour y accéder, ouvre une fois sur chaque appareil (téléphone, ordinateur) :
+
+```
+https://COMPTE.alwaysdata.net/admin?cle=UNE_CLE_SECRETE
+```
+
+Le navigateur s'en souvient ensuite : les boutons « Ajouter » et « Admin »
+réapparaissent. Ne partage pas ce lien. Pour le changer, modifie `ADMIN_CLE`
+dans le site et redémarre-le.
 
 Enregistrer, puis ouvrir `https://COMPTE.alwaysdata.net` pour tester.
 En cas de souci, les erreurs sont dans `~/admin/logs/uwsgi/`.

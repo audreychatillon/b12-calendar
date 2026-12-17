@@ -3,6 +3,7 @@ from datetime import date,timedelta, datetime
 from calendar import monthrange
 from db import get_connection
 from werkzeug.utils import secure_filename
+import hmac
 import locale
 import os
 import unicodedata
@@ -45,6 +46,54 @@ app.jinja_env.globals.update(
     format_date_short=format_date_short,
     format_date_long=format_date_long
 )
+
+
+# --- Accès administratrice -------------------------------------------------
+# Les musiciens n'ont jamais rien à saisir : ils utilisent le calendrier,
+# l'inscription et les partitions librement.
+# Les pages qui modifient le calendrier (Ajouter, Modifier, Admin) sont
+# réservées à qui a ouvert une fois le lien secret : /admin?cle=LA_CLE
+# (la clé est la variable d'environnement ADMIN_CLE). Le navigateur s'en
+# souvient ensuite, plus besoin du lien.
+# Sans ADMIN_CLE (cas de Render aujourd'hui), tout reste ouvert comme avant.
+ADMIN_CLE = os.environ.get("ADMIN_CLE", "")
+COOKIE_ADMIN = "b12_admin"
+PAGES_ADMIN = ("/add", "/edit/", "/admin")
+
+
+def est_admin():
+    if not ADMIN_CLE:
+        return True
+    cle = request.cookies.get(COOKIE_ADMIN, "")
+    return hmac.compare_digest(cle, ADMIN_CLE)
+
+
+@app.context_processor
+def variables_communes():
+    return {"est_admin": est_admin()}
+
+
+@app.before_request
+def proteger_pages_admin():
+    chemin = request.path
+    page_admin = chemin.startswith(PAGES_ADMIN) or (
+        chemin == "/partitions" and request.method == "POST"
+    )
+    if not page_admin or est_admin():
+        return None
+
+    # Première visite avec le lien secret : on mémorise l'accès.
+    cle = request.args.get("cle", "")
+    if cle and hmac.compare_digest(cle, ADMIN_CLE):
+        reponse = redirect(chemin)
+        reponse.set_cookie(
+            COOKIE_ADMIN, ADMIN_CLE,
+            max_age=10 * 365 * 24 * 3600,
+            httponly=True, secure=request.is_secure, samesite="Lax"
+        )
+        return reponse
+
+    return render_template("reserve_admin.html"), 403
 
 
 
@@ -93,7 +142,6 @@ def get_stats_by_event(event_id):
 
     for row in rows:
         statut = row["statut"]
-        print("DEBUG STATUT", statut)
         if statut in stats:
             stats[statut] += 1
 
