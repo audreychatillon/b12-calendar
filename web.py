@@ -1287,6 +1287,29 @@ def admin_ajout_partitions_instrument():
     )
 
 
+@app.route("/admin/partitions/manquantes")
+def admin_partitions_manquantes():
+    """Pour chaque instrument joué par un musicien actif,
+    la liste des morceaux qui n'ont pas encore sa partition."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    instruments = instruments_actifs(cursor)
+    cursor.execute("SELECT id, titre FROM morceaux")
+    morceaux = sorted(cursor.fetchall(), key=lambda m: normalize_text(m["titre"]))
+    cursor.execute("SELECT morceau_id, instrument FROM partitions WHERE fichier != ''")
+    presentes = {(p["morceau_id"], normalize_text(p["instrument"])) for p in cursor.fetchall()}
+    conn.close()
+
+    manquantes = [
+        (instrument, [m["titre"] for m in morceaux
+                      if (m["id"], normalize_text(instrument)) not in presentes])
+        for instrument in instruments
+    ]
+    return render_template(
+        "admin_manquantes.html", manquantes=manquantes, nb_morceaux=len(morceaux)
+    )
+
+
 @app.route("/admin/lieux")
 def admin_lieux():
     return render_template(

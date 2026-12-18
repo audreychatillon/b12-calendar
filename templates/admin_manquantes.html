@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Partitions manquantes</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+
+<body>
+<header class="site-header">
+    <h1 class="site-title">
+    <span class="material-symbols-outlined logo-yellow">checklist</span>
+    Partitions manquantes</h1>
+    <img src="{{ url_for('static', filename='img/b12.png') }}"
+         class="site-logo"
+         alt="B12 logo">
+</header>
+
+<div class="members-list">
+
+	<p class="form-hint">
+		Pour chaque instrument des musiciens actifs, les morceaux qui n'ont pas encore
+		sa partition ({{ nb_morceaux }} morceaux en tout).
+	</p>
+
+	{% set texte %}Partitions manquantes – B12
+{% for instrument, titres in manquantes if titres %}
+{{ instrument }} :
+{% for titre in titres %}- {{ titre }}
+{% endfor %}{% endfor %}{% endset %}
+	<textarea id="texte-manquantes" class="cache-impression" readonly hidden>{{ texte | trim }}</textarea>
+
+	<p class="cache-impression">
+		<button type="button" class="btn-primary" onclick="copierListe(this)">
+			<span class="material-symbols-outlined">content_copy</span>
+			Copier la liste
+		</button>
+		<button type="button" class="btn-primary" onclick="window.print()">
+			<span class="material-symbols-outlined">print</span>
+			Imprimer
+		</button>
+	</p>
+
+	{% for instrument, titres in manquantes %}
+		<div class="agenda-box manquantes-bloc">
+			<h3>
+				{{ instrument }}
+				<small>
+					{% if titres %}— {{ titres | length }} manquante{{ "s" if titres | length > 1 }}
+					{% else %}— ✅ complet{% endif %}
+				</small>
+			</h3>
+			{% if titres %}
+				<ul>
+					{% for titre in titres %}<li>{{ titre }}</li>{% endfor %}
+				</ul>
+				<a class="cache-impression" href="{{ url_for('admin_ajout_partitions_instrument', instrument=instrument) }}">
+					→ Ajouter les partitions {{ instrument }}
+				</a>
+			{% endif %}
+		</div>
+	{% else %}
+		<p>Aucun instrument : complète d'abord les instruments dans « Gérer les musiciens ».</p>
+	{% endfor %}
+
+<br>
+<a href="/admin" class="back-calendar cache-impression">← Retour à l'administration</a>
+</div>
+
+<script>
+function copierListe(bouton) {
+    const texte = document.getElementById("texte-manquantes").value;
+    const fini = () => { bouton.lastChild.textContent = " Copiée ✅"; };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(texte).then(fini);
+    } else {
+        const zone = document.getElementById("texte-manquantes");
+        zone.hidden = false; zone.select(); document.execCommand("copy"); zone.hidden = true;
+        fini();
+    }
+}
+</script>
+</body>
+</html>
