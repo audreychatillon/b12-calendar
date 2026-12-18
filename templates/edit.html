@@ -66,6 +66,16 @@
 
     <br>
 
+    <form method="post" action="/delete/{{ id }}"
+          onsubmit="return confirm('Supprimer cet événement ? Les réponses des musiciens seront effacées aussi.')">
+        <button class="btn-primary btn-supprimer">
+            <span class="material-symbols-outlined">delete</span>
+            Supprimer l'événement
+        </button>
+    </form>
+
+    <br>
+
     <a href="/" class="back-calendar">← Retour au calendrier</a>
 
 </div>
