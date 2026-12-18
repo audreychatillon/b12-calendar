@@ -152,7 +152,7 @@
 		           <div class="col-title">? NSP</div>
 		           {% for m in membres | sort(attribute='nom') %}
 		               {% if statuses.get(m['id']) == "pending" %}
-		                   <div class="line">? {{ m['nom'] }}</div>
+		                   <div class="line"> {{ m['nom'] }}</div>
 		               {% endif %}
 		           {% endfor %}
 		       </div>
