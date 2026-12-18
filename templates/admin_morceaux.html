@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Gestion des morceaux</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+
+<body>
+<header class="site-header">
+    <h1 class="site-title">
+    <span class="material-symbols-outlined logo-yellow">library_music</span>
+    Gestion des morceaux</h1>
+    <img src="{{ url_for('static', filename='img/b12.png') }}"
+         class="site-logo"
+         alt="B12 logo">
+</header>
+
+<div class="members-list">
+	<h2>Renommer un morceau</h2>
+
+	{% if erreur %}
+		<p class="form-hint"><b>{{ erreur }}</b></p>
+	{% endif %}
+
+	{% for m in morceaux %}
+		<form method="POST" action="/admin/morceaux/update/{{ m['id'] }}" class="member-line">
+
+		    <input type="text"
+		           name="titre"
+		           value="{{ m['titre'] }}"
+		           placeholder="Titre"
+		           required>
+
+		    <button type="submit" class="btn-save">
+		        <span class="material-symbols-outlined">save</span>
+		    </button>
+
+		</form>
+	{% else %}
+		<p>Aucun morceau pour l'instant.</p>
+	{% endfor %}
+<br>
+<a href="/admin" class="back-calendar">← Retour à l'administration</a>
+<br>
+<a href="/" class="back-calendar">← Retour au calendrier</a>
+</div>
+</body>
+</html>

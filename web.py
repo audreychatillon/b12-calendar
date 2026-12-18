@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, send_from_directory
+from flask import Flask, render_template, request, redirect, send_from_directory, url_for
 from datetime import date,timedelta, datetime
 from calendar import monthrange
 from db import get_connection
@@ -562,6 +562,47 @@ def delete_member(id):
     conn.close()
 
     return redirect("/admin/membres")
+
+@app.route("/admin/morceaux")
+def admin_morceaux():
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, titre FROM morceaux ORDER BY LOWER(titre)")
+    morceaux = cursor.fetchall()
+    conn.close()
+
+    return render_template(
+        "admin_morceaux.html",
+        morceaux=morceaux,
+        erreur=request.args.get("erreur")
+    )
+
+@app.route("/admin/morceaux/update/<int:id>", methods=["POST"])
+def update_morceau(id):
+
+    titre = request.form.get("titre", "").strip()
+    if not titre:
+        return redirect("/admin/morceaux")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    # Refuse un titre déjà pris par un autre morceau (majuscules et accents ignorés)
+    cursor.execute("SELECT id, titre FROM morceaux WHERE id != %s", (id,))
+    for autre in cursor.fetchall():
+        if normalize_text(autre["titre"]) == normalize_text(titre):
+            conn.close()
+            return redirect(url_for(
+                "admin_morceaux",
+                erreur=f"« {titre} » existe déjà sous le nom « {autre['titre']} »."
+            ))
+
+    cursor.execute("UPDATE morceaux SET titre = %s WHERE id = %s", (titre, id))
+    conn.commit()
+    conn.close()
+
+    return redirect("/admin/morceaux")
 
 @app.route("/admin/setlists")
 def admin_setlists():
