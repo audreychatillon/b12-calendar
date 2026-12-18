@@ -21,13 +21,19 @@
 </header>
 
 <div class="members-list">
-	<h2>Renommer un morceau</h2>
+	<h2>Morceaux et partitions</h2>
+
+	<p class="form-hint">
+		Corrige un titre puis clique sur la disquette.
+		Pour une partition rangée dans le mauvais morceau, choisis le bon morceau puis clique sur la flèche.
+	</p>
 
 	{% if erreur %}
 		<p class="form-hint"><b>{{ erreur }}</b></p>
 	{% endif %}
 
 	{% for m in morceaux %}
+		<div class="morceau-admin">
 		<form method="POST" action="/admin/morceaux/update/{{ m['id'] }}" class="member-line">
 
 		    <input type="text"
@@ -36,11 +42,47 @@
 		           placeholder="Titre"
 		           required>
 
-		    <button type="submit" class="btn-save">
+		    <button type="submit" class="btn-save" title="Enregistrer le titre">
 		        <span class="material-symbols-outlined">save</span>
 		    </button>
 
+		    <button type="submit"
+		            formaction="/admin/morceaux/delete/{{ m['id'] }}"
+		            class="btn-delete"
+		            title="Supprimer le morceau"
+		            onclick="return confirm('Supprimer « {{ m['titre'] | replace("'", "’") }} » et toutes ses partitions ?')">
+		        <span class="material-symbols-outlined">delete</span>
+		    </button>
 		</form>
+
+		{% for p in partitions_par_morceau.get(m['id'], []) %}
+			<form method="POST" action="/admin/partitions/move/{{ p['id'] }}" class="member-line partition-line">
+			    <a href="{{ url_for('fichier_partition', filename=p['fichier']) }}" target="_blank">📄 {{ p['instrument'] }}</a>
+
+			    <select name="morceau_id" required>
+			        <option value="">Déplacer vers…</option>
+			        {% for autre in morceaux if autre['id'] != m['id'] %}
+			            <option value="{{ autre['id'] }}">{{ autre['titre'] }}</option>
+			        {% endfor %}
+			    </select>
+
+			    <button type="submit" class="btn-save" title="Déplacer la partition">
+			        <span class="material-symbols-outlined">arrow_forward</span>
+			    </button>
+
+			    <button type="submit"
+			            formaction="/admin/partitions/delete/{{ p['id'] }}"
+			            formnovalidate
+			            class="btn-delete"
+			            title="Supprimer cette partition"
+			            onclick="return confirm('Supprimer la partition de {{ p['instrument'] | replace("'", "’") }} ?')">
+			        <span class="material-symbols-outlined">delete</span>
+			    </button>
+			</form>
+		{% else %}
+			<p class="partition-line">Aucune partition.</p>
+		{% endfor %}
+		</div>
 	{% else %}
 		<p>Aucun morceau pour l'instant.</p>
 	{% endfor %}

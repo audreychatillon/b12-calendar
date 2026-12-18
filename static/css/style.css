@@ -654,6 +654,23 @@ button {
     max-width: 120px;
 }
 
+.morceau-admin {
+    background: rgba(255,255,255,0.7);
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+}
+.partition-line {
+    padding-left: 20px;
+    font-size: 0.9rem;
+}
+.partition-line a {
+    white-space: nowrap;
+}
+.partition-line select {
+    flex: 1;
+    max-width: 200px;
+}
 .btn-save {
     background: #ebebeb;
     color: #27ae60;
