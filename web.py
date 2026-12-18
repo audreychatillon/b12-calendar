@@ -50,8 +50,8 @@ app.jinja_env.globals.update(
 
 # --- Accès administratrice -------------------------------------------------
 # Les musiciens n'ont jamais rien à saisir : ils utilisent le calendrier,
-# l'ajout et la modification d'événements, l'inscription et les partitions
-# librement. Seules les pages Admin (musiciens, setlists) sont
+# l'ajout et la modification d'événements, l'inscription, la consultation
+# et l'envoi de partitions librement. Seules les pages Admin (musiciens, setlists) sont
 # réservées à qui a ouvert une fois le lien secret : /admin?cle=LA_CLE
 # (la clé est la variable d'environnement ADMIN_CLE). Le navigateur s'en
 # souvient ensuite, plus besoin du lien.
@@ -76,9 +76,7 @@ def variables_communes():
 @app.before_request
 def proteger_pages_admin():
     chemin = request.path
-    page_admin = chemin.startswith(PAGES_ADMIN) or (
-        chemin == "/partitions" and request.method == "POST"
-    )
+    page_admin = chemin.startswith(PAGES_ADMIN)
     if not page_admin or est_admin():
         return None
 
