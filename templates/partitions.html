@@ -108,7 +108,7 @@
                     <div>
                         <strong>{{ partition["instrument"] }}</strong>
                         {% if partition["fichier"] %}
-                            <a href="{{ url_for('static', filename='img/partitions/' + partition['fichier']) }}"
+                            <a href="{{ url_for('fichier_partition', filename=partition['fichier']) }}"
                                target="_blank">📄 Voir la partition</a>
                         {% endif %}
                     </div>

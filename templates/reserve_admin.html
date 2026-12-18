@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Page réservée</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+<body>
+
+<header class="site-header">
+    <h1 class="site-title">
+        <span class="material-symbols-outlined">lock</span>
+        Page réservée
+    </h1>
+    <img src="{{ url_for('static', filename='img/b12.png') }}" class="site-logo" alt="B12 logo">
+</header>
+
+<div class="page">
+    <p>Cette page sert à modifier le calendrier. Elle est réservée à l'administration du B12.</p>
+    <p>Pour répondre présent ou absent, passe par « Inscription ».</p>
+    <br>
+    <a href="/" class="back-calendar">← Retour au calendrier</a>
+</div>
+
+</body>
+</html>

@@ -1,8 +1,9 @@
-from flask import Flask, render_template, request, redirect, send_file, abort, g
+from flask import Flask, render_template, request, redirect, send_from_directory
 from datetime import date,timedelta, datetime
 from calendar import monthrange
 from db import get_connection
 from werkzeug.utils import secure_filename
+import hmac
 import locale
 import os
 import unicodedata
@@ -45,6 +46,54 @@ app.jinja_env.globals.update(
     format_date_short=format_date_short,
     format_date_long=format_date_long
 )
+
+
+# --- Accès administratrice -------------------------------------------------
+# Les musiciens n'ont jamais rien à saisir : ils utilisent le calendrier,
+# l'ajout et la modification d'événements, l'inscription et les partitions
+# librement. Seules les pages Admin (musiciens, setlists) sont
+# réservées à qui a ouvert une fois le lien secret : /admin?cle=LA_CLE
+# (la clé est la variable d'environnement ADMIN_CLE). Le navigateur s'en
+# souvient ensuite, plus besoin du lien.
+# Sans ADMIN_CLE (cas de Render aujourd'hui), tout reste ouvert comme avant.
+ADMIN_CLE = os.environ.get("ADMIN_CLE", "")
+COOKIE_ADMIN = "b12_admin"
+PAGES_ADMIN = ("/admin",)
+
+
+def est_admin():
+    if not ADMIN_CLE:
+        return True
+    cle = request.cookies.get(COOKIE_ADMIN, "")
+    return hmac.compare_digest(cle, ADMIN_CLE)
+
+
+@app.context_processor
+def variables_communes():
+    return {"est_admin": est_admin()}
+
+
+@app.before_request
+def proteger_pages_admin():
+    chemin = request.path
+    page_admin = chemin.startswith(PAGES_ADMIN) or (
+        chemin == "/partitions" and request.method == "POST"
+    )
+    if not page_admin or est_admin():
+        return None
+
+    # Première visite avec le lien secret : on mémorise l'accès.
+    cle = request.args.get("cle", "")
+    if cle and hmac.compare_digest(cle, ADMIN_CLE):
+        reponse = redirect(chemin)
+        reponse.set_cookie(
+            COOKIE_ADMIN, ADMIN_CLE,
+            max_age=10 * 365 * 24 * 3600,
+            httponly=True, secure=request.is_secure, samesite="Lax"
+        )
+        return reponse
+
+    return render_template("reserve_admin.html"), 403
 
 
 
@@ -93,7 +142,6 @@ def get_stats_by_event(event_id):
 
     for row in rows:
         statut = row["statut"]
-        print("DEBUG STATUT", statut)
         if statut in stats:
             stats[statut] += 1
 
@@ -133,36 +181,36 @@ def get_events():
 
 
 
-SETLIST_FOLDER = os.path.join(
-    app.static_folder,
-    "img",
-    "setlists"
+# Dossier où sont rangés les PDF (setlists et partitions).
+# - Par défaut (Render) : static/img, comme avant.
+# - Sur alwaysdata : variable d'environnement DOSSIER_FICHIERS, un dossier
+#   hors du code, pour que les PDF ne soient jamais écrasés par une mise à jour.
+DOSSIER_FICHIERS = os.environ.get(
+    "DOSSIER_FICHIERS",
+    os.path.join(app.static_folder, "img")
 )
+SETLIST_FOLDER = os.path.join(DOSSIER_FICHIERS, "setlists")
+PARTITION_FOLDER = os.path.join(DOSSIER_FICHIERS, "partitions")
+os.makedirs(SETLIST_FOLDER, exist_ok=True)
+os.makedirs(PARTITION_FOLDER, exist_ok=True)
+
 
 def get_setlist_filename(event_date):
     filename = f"setlist_{event_date.replace('-', '')}.pdf"
-    path = os.path.join(
-        "static",
-        "img",
-        "setlists",
-        filename
-    )
-    if os.path.exists(path):
+    if os.path.exists(os.path.join(SETLIST_FOLDER, filename)):
         return filename
     return None
 
 
+@app.route("/fichiers/setlists/<path:filename>")
+def fichier_setlist(filename):
+    return send_from_directory(SETLIST_FOLDER, filename)
 
 
+@app.route("/fichiers/partitions/<path:filename>")
+def fichier_partition(filename):
+    return send_from_directory(PARTITION_FOLDER, filename)
 
-
-
-PARTITION_FOLDER = os.path.join(
-    "static",
-    "img",
-    "partitions"
-)
-os.makedirs(PARTITION_FOLDER, exist_ok=True)
 
 def normalize_text(text):
     text = text.strip().lower()
@@ -627,8 +675,6 @@ def upload_setlist(event_id):
 
     if not event:
         return redirect("/admin/setlists")
-
-    os.makedirs(SETLIST_FOLDER, exist_ok=True)
 
     filename = f"setlist_{event['date'].replace('-','')}.pdf" 
     filepath = os.path.join(SETLIST_FOLDER, filename)
