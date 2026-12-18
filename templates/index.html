@@ -97,9 +97,15 @@
         	    <div class="info">
         	        <a href="/edit/{{ event['id'] }}" class="event-link">
         	            {{ format_date_short(event["date"]) }} à {{ event["heure"] }}<br>
-        	            <b>{{ event["titre"] }}</b><br>
-        	            {{ event["lieu"] }}
+        	            <b>{{ event["titre"] }}</b>
         	        </a>
+        	        {% set lieu = info_lieu(event["lieu"]) %}
+        	        {% if lieu and lieu["adresse"] %}
+        	            <a href="{{ lien_plan(lieu['adresse']) }}" target="_blank" class="lieu-link"
+        	               title="{{ lieu['adresse'] }}">📍 {{ event["lieu"] }}</a>
+        	        {% elif event["lieu"] %}
+        	            <span class="lieu-texte">{{ event["lieu"] }}</span>
+        	        {% endif %}
         	    </div>
 
         	    <div class="actions-bottom">

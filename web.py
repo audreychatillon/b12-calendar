@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, send_from_directory, send_file, url_for
+from flask import Flask, render_template, request, redirect, send_from_directory, send_file, url_for, g
 from datetime import date,timedelta, datetime
 from calendar import monthrange
 from zoneinfo import ZoneInfo
@@ -186,6 +186,63 @@ def normalize_text(text):
     return text
 
 
+# --- Lieux ------------------------------------------------------------------
+# Liste des lieux (nom court + adresse) gérée dans l'admin. Les événements
+# gardent le nom du lieu en texte : un événement dont le lieu correspond à un
+# nom de la liste (majuscules et accents ignorés) affiche un lien vers le plan.
+
+def preparer_lieux():
+    """Crée la table des lieux si besoin, préremplie avec les lieux déjà utilisés."""
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT to_regclass('lieux') AS existe")
+        if cursor.fetchone()["existe"] is None:
+            cursor.execute("""
+                CREATE TABLE lieux (
+                    id SERIAL PRIMARY KEY,
+                    nom TEXT NOT NULL UNIQUE,
+                    adresse TEXT NOT NULL DEFAULT ''
+                )
+            """)
+            cursor.execute("""
+                INSERT INTO lieux (nom)
+                SELECT DISTINCT TRIM(lieu) FROM evenements
+                WHERE lieu IS NOT NULL AND TRIM(lieu) != ''
+                ON CONFLICT DO NOTHING
+            """)
+            conn.commit()
+        conn.close()
+    except Exception as erreur:
+        app.logger.error("Préparation de la table des lieux impossible : %s", erreur)
+
+
+def lieux_par_nom():
+    """{nom normalisé: lieu}, lu une seule fois par page."""
+    if "lieux" not in g:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, nom, adresse FROM lieux ORDER BY LOWER(nom)")
+        g.lieux = {normalize_text(l["nom"]): l for l in cursor.fetchall()}
+        conn.close()
+    return g.lieux
+
+
+def info_lieu(nom):
+    """Le lieu de la liste qui porte ce nom, ou None."""
+    if not nom:
+        return None
+    return lieux_par_nom().get(normalize_text(nom))
+
+
+def lien_plan(adresse):
+    return "https://www.google.com/maps/search/?api=1&query=" + quote(adresse)
+
+
+app.jinja_env.globals.update(info_lieu=info_lieu, lien_plan=lien_plan)
+preparer_lieux()
+
+
 
 
 
@@ -214,7 +271,7 @@ def add():
 
         return redirect("/")
 
-    return render_template("add.html")
+    return render_template("add.html", lieux=lieux_par_nom().values())
 
 
 @app.route("/edit/<int:id>", methods=["GET", "POST"])
@@ -246,7 +303,7 @@ def edit(id):
     if not event:
         return redirect("/")
 
-    return render_template("edit.html", event=event, id=id)
+    return render_template("edit.html", event=event, id=id, lieux=lieux_par_nom().values())
 
 @app.route("/delete/<int:id>", methods=["POST"])
 def delete_event(id):
@@ -327,7 +384,11 @@ def generer_ical(events, nom_agenda):
             lignes.append("DTEND;VALUE=DATE:" + (jour + timedelta(days=1)).strftime("%Y%m%d"))
         lignes.append(f"SUMMARY:{ical_texte(titre)}")
         if e["lieu"]:
-            lignes.append(f"LOCATION:{ical_texte(e['lieu'])}")
+            lieu = info_lieu(e["lieu"])
+            texte_lieu = e["lieu"]
+            if lieu and lieu["adresse"]:
+                texte_lieu += ", " + lieu["adresse"]
+            lignes.append(f"LOCATION:{ical_texte(texte_lieu)}")
         lignes.append("DESCRIPTION:" + ical_texte(
             "Réponds présent ou absent sur " + url_for("inscription", _external=True, _scheme="https")
         ))
@@ -915,16 +976,102 @@ def update_morceau(id):
 
     return redirect("/admin/morceaux")
 
+@app.route("/admin/lieux")
+def admin_lieux():
+    return render_template(
+        "admin_lieux.html",
+        lieux=lieux_par_nom().values(),
+        erreur=request.args.get("erreur")
+    )
+
+
+def nom_lieu_deja_pris(cursor, nom, sauf_id=None):
+    cursor.execute("SELECT id, nom FROM lieux")
+    for l in cursor.fetchall():
+        if l["id"] != sauf_id and normalize_text(l["nom"]) == normalize_text(nom):
+            return l["nom"]
+    return None
+
+
+@app.route("/admin/lieux/add", methods=["POST"])
+def add_lieu():
+    nom = request.form.get("nom", "").strip()
+    adresse = request.form.get("adresse", "").strip()
+    if not nom:
+        return redirect("/admin/lieux")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    existant = nom_lieu_deja_pris(cursor, nom)
+    if existant:
+        conn.close()
+        return redirect(url_for("admin_lieux", erreur=f"Le lieu « {existant} » existe déjà."))
+    cursor.execute("INSERT INTO lieux (nom, adresse) VALUES (%s, %s)", (nom, adresse))
+    conn.commit()
+    conn.close()
+    return redirect("/admin/lieux")
+
+
+@app.route("/admin/lieux/update/<int:id>", methods=["POST"])
+def update_lieu(id):
+    nom = request.form.get("nom", "").strip()
+    adresse = request.form.get("adresse", "").strip()
+    if not nom:
+        return redirect("/admin/lieux")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    existant = nom_lieu_deja_pris(cursor, nom, sauf_id=id)
+    if existant:
+        conn.close()
+        return redirect(url_for("admin_lieux", erreur=f"Le lieu « {existant} » existe déjà."))
+
+    cursor.execute("SELECT nom FROM lieux WHERE id = %s", (id,))
+    ancien = cursor.fetchone()
+    if not ancien:
+        conn.close()
+        return redirect("/admin/lieux")
+
+    cursor.execute("UPDATE lieux SET nom = %s, adresse = %s WHERE id = %s", (nom, adresse, id))
+
+    # Si le nom change, les événements qui utilisaient l'ancien nom suivent
+    if nom != ancien["nom"]:
+        cursor.execute("SELECT id, lieu FROM evenements WHERE lieu IS NOT NULL")
+        a_renommer = [
+            e["id"] for e in cursor.fetchall()
+            if normalize_text(e["lieu"]) == normalize_text(ancien["nom"])
+        ]
+        if a_renommer:
+            cursor.execute(
+                "UPDATE evenements SET lieu = %s WHERE id = ANY(%s)", (nom, a_renommer)
+            )
+
+    conn.commit()
+    conn.close()
+    return redirect("/admin/lieux")
+
+
+@app.route("/admin/lieux/delete/<int:id>", methods=["POST"])
+def delete_lieu(id):
+    # Les événements gardent le nom du lieu, seul le lien vers le plan disparaît
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM lieux WHERE id = %s", (id,))
+    conn.commit()
+    conn.close()
+    return redirect("/admin/lieux")
+
+
 # --- Sauvegarde téléchargeable ---------------------------------------------
 # Un fichier .zip avec toutes les données (donnees.sql) et tous les PDF.
 # Restauration : voir LISEZMOI.txt dans le zip.
-TABLES_SAUVEGARDE = ["membres", "evenements", "morceaux", "partitions", "presences"]
-TABLES_AVEC_ID = ["membres", "evenements", "morceaux", "partitions"]
+TABLES_SAUVEGARDE = ["membres", "evenements", "lieux", "morceaux", "partitions", "presences"]
+TABLES_AVEC_ID = ["membres", "evenements", "lieux", "morceaux", "partitions"]
 
 LISEZMOI_SAUVEGARDE = """Sauvegarde du calendrier B12 du {date}
 
 Contenu :
-  donnees.sql   musiciens, evenements, reponses, morceaux, partitions
+  donnees.sql   musiciens, evenements, reponses, lieux, morceaux, partitions
   setlists/     les PDF des setlists
   partitions/   les PDF des partitions
 
