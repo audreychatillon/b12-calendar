@@ -27,6 +27,7 @@
 <div class="page">
 <h2>Partitions disponibles</h2>
 
+<div class="recherche-partitions">
 <label class="form-label" for="choix-morceau">Par morceau</label>
 <select id="choix-morceau" class="form-input choix-partitions">
     <option value="">Choisir un morceau</option>
@@ -38,6 +39,9 @@
     {% endfor %}
 </select>
 
+</div>
+
+<div class="recherche-partitions">
 <label class="form-label" for="choix-instrument">Par instrument</label>
 <select id="choix-instrument" class="form-input choix-partitions">
     <option value="">Choisir un instrument</option>
@@ -48,6 +52,7 @@
         </option>
     {% endfor %}
 </select>
+</div>
 
 <div id="partitions-morceau">
     {% for groupe in morceaux | groupby("morceau_id") %}
@@ -56,6 +61,13 @@
              data-morceau="{{ groupe.grouper }}"
              style="display: none;">
             <h3>{{ premiere_partition["titre"] }}</h3>
+            {% if groupe.list | selectattr("fichier") | list %}
+                <a class="btn-primary btn-zip"
+                   href="{{ url_for('zip_morceau', morceau_id=groupe.grouper) }}">
+                    <span class="material-symbols-outlined">folder_zip</span>
+                    Tout télécharger (.zip)
+                </a>
+            {% endif %}
             {% for partition in groupe.list %}
                 {% if partition["instrument"] %}
                     <div>
@@ -75,6 +87,11 @@
              data-instrument="{{ loop.index }}"
              style="display: none;">
             <h3>{{ instrument }}</h3>
+            <a class="btn-primary btn-zip"
+               href="{{ url_for('zip_instrument', nom=instrument) }}">
+                <span class="material-symbols-outlined">folder_zip</span>
+                Tout télécharger (.zip)
+            </a>
             {% for titre, fichier in liste %}
                 <div>
                     <strong>{{ titre }}</strong>

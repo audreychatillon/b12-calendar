@@ -688,6 +688,30 @@ button {
 .lieu-line input[name="adresse"] {
     flex: 2 1 200px;
 }
+.recherche-partitions {
+    margin: 10px 0 14px;
+}
+.recherche-partitions label {
+    display: inline-flex;
+    margin-bottom: 6px;
+}
+.recherche-partitions select {
+    display: block;
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto;
+}
+.morceau-partitions > div {
+    background: rgba(255, 255, 255, 0.82);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin: 6px 0;
+}
+
+.btn-zip {
+    text-decoration: none;
+    margin: 0 0 10px;
+}
 .partition-upload {
     display: flex;
     flex-wrap: wrap;
