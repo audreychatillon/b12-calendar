@@ -688,6 +688,24 @@ button {
 .lieu-line input[name="adresse"] {
     flex: 2 1 200px;
 }
+.partition-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #ddd;
+    background: rgba(255,255,255,0.7);
+}
+.partition-upload .manque {
+    color: #888;
+}
+.partition-upload.deja {
+    background: rgba(230,247,236,0.85);
+}
+.partition-upload label {
+    min-width: 110px;
+}
 .agenda-box {
     background: rgba(255,255,255,0.85);
     border: 2px solid #000;

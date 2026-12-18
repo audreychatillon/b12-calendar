@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Ajouter des partitions</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+
+<body>
+<header class="site-header">
+    <h1 class="site-title">
+    <span class="material-symbols-outlined logo-yellow">upload_file</span>
+    Ajouter des partitions</h1>
+    <img src="{{ url_for('static', filename='img/b12.png') }}"
+         class="site-logo"
+         alt="B12 logo">
+</header>
+
+<div class="members-list">
+
+	{% if resultat %}
+		<div class="agenda-box">
+			<h3>✅ {{ resultat.titre }}</h3>
+			{% if resultat.ajoutees %}<p><b>Ajoutées :</b> {{ resultat.ajoutees | join(", ") }}</p>{% endif %}
+			{% if resultat.remplacees %}<p><b>Remplacées :</b> {{ resultat.remplacees | join(", ") }}</p>{% endif %}
+			{% if resultat.refuses %}<p><b>Refusées (pas un PDF) :</b> {{ resultat.refuses | join(", ") }}</p>{% endif %}
+		</div>
+	{% endif %}
+
+	<form method="GET" class="member-line lieu-line">
+		<input type="text" name="morceau" class="form-input"
+		       value="{{ titre or '' }}" list="titres-morceaux" autocomplete="off"
+		       placeholder="Nom du morceau" required>
+		<datalist id="titres-morceaux">
+			{% for t in titres %}<option value="{{ t }}">{% endfor %}
+		</datalist>
+		<button type="submit" class="btn-primary">Choisir</button>
+	</form>
+
+	{% if titre %}
+		<h2>{{ titre }}{% if nouveau %} <small>(nouveau morceau)</small>{% endif %}</h2>
+
+		<form method="POST" enctype="multipart/form-data">
+			<input type="hidden" name="titre" value="{{ titre }}">
+
+			<p class="form-hint">
+				Ajoute un PDF seulement sur les lignes que tu veux : les autres sont ignorées.
+				Un fichier choisi sur une ligne ✅ remplace la partition existante.
+			</p>
+
+			{% for instrument in instruments %}
+				<div class="partition-upload {% if instrument in existantes %}deja{% endif %}">
+					<label><b>{{ instrument }}</b></label>
+					{% if instrument in existantes %}
+						<a href="{{ url_for('fichier_partition', filename=existantes[instrument]) }}"
+						   target="_blank">✅ déjà là</a>
+					{% else %}
+						<span class="manque">— manquante</span>
+					{% endif %}
+					<input type="file" name="fichier::{{ instrument }}" accept=".pdf,application/pdf">
+				</div>
+			{% else %}
+				<p>Aucun instrument : complète d'abord les instruments dans « Gérer les musiciens ».</p>
+			{% endfor %}
+
+			<br>
+			<button type="submit" class="btn-primary">
+				<span class="material-symbols-outlined">upload_file</span>
+				Envoyer les partitions choisies
+			</button>
+		</form>
+	{% else %}
+		<p class="form-hint">Choisis un morceau existant ou tape le nom d'un nouveau morceau.</p>
+	{% endif %}
+
+<br>
+<a href="/admin/morceaux" class="back-calendar">→ Gérer les morceaux et partitions</a>
+<br>
+<a href="/admin" class="back-calendar">← Retour à l'administration</a>
+</div>
+</body>
+</html>
