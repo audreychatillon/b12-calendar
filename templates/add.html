@@ -51,7 +51,10 @@
 
         <div class="field">
             <label class="form-label">Lieu :</label>
-            <input name="lieu">
+            <input name="lieu" list="lieux-connus" autocomplete="off">
+            <datalist id="lieux-connus">
+                {% for l in lieux %}<option value="{{ l['nom'] }}">{% endfor %}
+            </datalist>
         </div>
 
         <button class="btn-primary">Ajouter et retour au calendrier</button>

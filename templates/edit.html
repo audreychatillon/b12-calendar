@@ -57,7 +57,10 @@
 
         <div class="field">
             <label class="form-label">Lieu :</label>
-            <input name="lieu" value="{{ event['lieu'] }}">
+            <input name="lieu" list="lieux-connus" autocomplete="off" value="{{ event['lieu'] }}">
+            <datalist id="lieux-connus">
+                {% for l in lieux %}<option value="{{ l['nom'] }}">{% endfor %}
+            </datalist>
         </div>
 
         <button class="btn-primary">Enregistrer les modifications</button>

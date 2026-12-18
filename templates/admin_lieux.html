@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Gestion des lieux</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+
+<body>
+<header class="site-header">
+    <h1 class="site-title">
+    <span class="material-symbols-outlined logo-yellow">location_on</span>
+    Gestion des lieux</h1>
+    <img src="{{ url_for('static', filename='img/b12.png') }}"
+         class="site-logo"
+         alt="B12 logo">
+</header>
+
+<div class="members-list">
+	<h2>Nouveau lieu</h2>
+	<form method="POST" action="/admin/lieux/add" class="member-line lieu-line">
+	    <input type="text" name="nom" placeholder="Nom court (ex. Salle Brel)" required>
+	    <input type="text" name="adresse" placeholder="Adresse">
+	    <button type="submit" class="btn-save" title="Ajouter">
+	        <span class="material-symbols-outlined">add_location</span>
+	    </button>
+	</form>
+
+	<h2>Les lieux</h2>
+	<p class="form-hint">
+		Le calendrier affiche le nom court. Avec une adresse, il devient un lien 📍 vers le plan,
+		et l'adresse part aussi dans les agendas abonnés.
+	</p>
+
+	{% if erreur %}
+		<p class="form-hint"><b>{{ erreur }}</b></p>
+	{% endif %}
+
+	{% for l in lieux %}
+		<form method="POST" action="/admin/lieux/update/{{ l['id'] }}" class="member-line lieu-line">
+		    <input type="text" name="nom" value="{{ l['nom'] }}" placeholder="Nom court" required>
+		    <input type="text" name="adresse" value="{{ l['adresse'] }}" placeholder="Adresse à compléter">
+		    {% if l['adresse'] %}
+		        <a href="{{ lien_plan(l['adresse']) }}" target="_blank" title="Vérifier sur le plan">📍</a>
+		    {% endif %}
+		    <button type="submit" class="btn-save" title="Enregistrer">
+		        <span class="material-symbols-outlined">save</span>
+		    </button>
+		    <button type="submit"
+		            formaction="/admin/lieux/delete/{{ l['id'] }}"
+		            formnovalidate
+		            class="btn-delete"
+		            title="Retirer de la liste"
+		            onclick="return confirm('Retirer « {{ l['nom'] | replace("'", "’") }} » de la liste ? Les événements gardent leur lieu.')">
+		        <span class="material-symbols-outlined">delete</span>
+		    </button>
+		</form>
+	{% else %}
+		<p>Aucun lieu pour l'instant.</p>
+	{% endfor %}
+<br>
+<a href="/admin" class="back-calendar">← Retour à l'administration</a>
+<br>
+<a href="/" class="back-calendar">← Retour au calendrier</a>
+</div>
+</body>
+</html>

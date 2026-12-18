@@ -31,6 +31,12 @@ CREATE TABLE presences (
         ON DELETE CASCADE
 );
 
+CREATE TABLE lieux (
+    id SERIAL PRIMARY KEY,
+    nom TEXT NOT NULL UNIQUE,
+    adresse TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE morceaux (
     id SERIAL PRIMARY KEY,
     titre TEXT NOT NULL UNIQUE
