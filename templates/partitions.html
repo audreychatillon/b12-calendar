@@ -36,7 +36,20 @@
            name="titre"
            class="form-input"
            placeholder="Nom du morceau"
+           list="morceaux-existants"
+           autocomplete="off"
            required>
+
+    <datalist id="morceaux-existants">
+        {% for titre in morceaux | map(attribute="titre") | unique | sort %}
+            <option value="{{ titre }}">
+        {% endfor %}
+    </datalist>
+
+    <p class="form-hint">
+        Commence à taper : les morceaux déjà présents sont proposés.
+        Choisis-en un s'il existe, sinon écris le nouveau titre.
+    </p>
 
     <label class="form-label" for="instrument">
         Instrument
