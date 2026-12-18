@@ -1,6 +1,8 @@
 from flask import Flask, render_template, request, redirect, send_from_directory, url_for
 from datetime import date,timedelta, datetime
 from calendar import monthrange
+from zoneinfo import ZoneInfo
+from urllib.parse import quote
 from db import get_connection
 from werkzeug.utils import secure_filename
 import hmac
@@ -257,6 +259,127 @@ def delete_event(id):
         return redirect(f"/?mois={event['date'][:7]}")
     return redirect("/")
 
+# --- Abonnement aux agendas (format iCal) ---------------------------------
+# Deux liens à ajouter dans Google Agenda, l'iPhone, Outlook… :
+#   /agenda.ics             toutes les répétitions et tous les concerts
+#   /agenda/<membre>.ics    seulement ceux où le musicien a répondu présent
+FUSEAU = ZoneInfo("Europe/Paris")
+DUREE_EVENEMENT = timedelta(hours=3)
+
+
+def ical_texte(texte):
+    texte = (texte or "").replace("\\", "\\\\")
+    for avant, apres in ((";", "\\;"), (",", "\\,"), ("\r\n", "\\n"), ("\n", "\\n")):
+        texte = texte.replace(avant, apres)
+    return texte
+
+
+def ical_plier(ligne):
+    """Coupe les lignes de plus de 75 octets, comme l'exige le format iCal."""
+    morceaux, courant = [], ""
+    for c in ligne:
+        if len((courant + c).encode("utf-8")) > (75 if not morceaux else 74):
+            morceaux.append(courant)
+            courant = c
+        else:
+            courant += c
+    morceaux.append(courant)
+    return "\r\n ".join(morceaux)
+
+
+def generer_ical(events, nom_agenda):
+    maintenant = datetime.now(ZoneInfo("UTC")).strftime("%Y%m%dT%H%M%SZ")
+    lignes = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//B12 Big Band//Calendrier//FR",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        f"X-WR-CALNAME:{ical_texte(nom_agenda)}",
+        "X-WR-TIMEZONE:Europe/Paris",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+        "X-PUBLISHED-TTL:PT6H",
+    ]
+    for e in events:
+        try:
+            jour = datetime.strptime(e["date"], "%Y-%m-%d")
+        except (TypeError, ValueError):
+            continue
+        type_nom = "Concert" if e["type"] == "concert" else "Répétition"
+        titre = f"{type_nom} B12"
+        if e["titre"]:
+            titre += f" – {e['titre']}"
+
+        lignes += ["BEGIN:VEVENT", f"UID:evenement-{e['id']}@b12-calendrier"]
+        lignes.append(f"DTSTAMP:{maintenant}")
+        try:
+            heure = datetime.strptime(e["heure"] or "", "%H:%M").time()
+            debut = datetime.combine(jour.date(), heure, tzinfo=FUSEAU)
+            fin = debut + DUREE_EVENEMENT
+            lignes.append("DTSTART:" + debut.astimezone(ZoneInfo("UTC")).strftime("%Y%m%dT%H%M%SZ"))
+            lignes.append("DTEND:" + fin.astimezone(ZoneInfo("UTC")).strftime("%Y%m%dT%H%M%SZ"))
+        except ValueError:
+            # Pas d'heure : événement sur la journée entière
+            lignes.append("DTSTART;VALUE=DATE:" + jour.strftime("%Y%m%d"))
+            lignes.append("DTEND;VALUE=DATE:" + (jour + timedelta(days=1)).strftime("%Y%m%d"))
+        lignes.append(f"SUMMARY:{ical_texte(titre)}")
+        if e["lieu"]:
+            lignes.append(f"LOCATION:{ical_texte(e['lieu'])}")
+        lignes.append("DESCRIPTION:" + ical_texte(
+            "Réponds présent ou absent sur " + url_for("inscription", _external=True, _scheme="https")
+        ))
+        lignes.append("END:VEVENT")
+    lignes.append("END:VCALENDAR")
+
+    corps = "\r\n".join(ical_plier(l) for l in lignes) + "\r\n"
+    return app.response_class(
+        corps,
+        mimetype="text/calendar",
+        headers={"Content-Disposition": "inline; filename=b12.ics"}
+    )
+
+
+def liens_abonnement(chemin):
+    """Les trois façons d'ajouter un agenda : lien direct, iPhone/Mac, Google."""
+    adresse = request.host + chemin
+    webcal = "webcal://" + adresse
+    return {
+        "https": "https://" + adresse,
+        "webcal": webcal,
+        "google": "https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe=""),
+    }
+
+
+@app.route("/agenda.ics")
+def agenda_tous():
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, date, heure, titre, type, lieu
+        FROM evenements
+        ORDER BY date, heure
+    """)
+    events = cursor.fetchall()
+    conn.close()
+    return generer_ical(events, "B12 Big Band")
+
+
+@app.route("/agenda/<int:membre_id>.ics")
+def agenda_membre(membre_id):
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT e.id, e.date, e.heure, e.titre, e.type, e.lieu
+        FROM evenements e
+        JOIN presences p ON p.evenement_id = e.id
+        WHERE p.membre_id = %s AND p.statut = 'present'
+        ORDER BY e.date, e.heure
+    """, (membre_id,))
+    events = cursor.fetchall()
+    conn.close()
+    return generer_ical(events, "B12 – mes présences")
+
+
 @app.route("/presence", methods=["POST"])
 def presence():
 
@@ -339,7 +462,12 @@ def inscription_membre_detail(membre_id):
         "inscription.html",
         membre=membre,
         events=events,
-        presences=presences
+        presences=presences,
+        liens_agenda=[
+            ("Toutes les répétitions et concerts", liens_abonnement(url_for("agenda_tous"))),
+            ("Seulement ceux où je suis présent.e",
+             liens_abonnement(url_for("agenda_membre", membre_id=membre_id))),
+        ]
     )
 
 @app.route("/inscription", methods=["POST"])

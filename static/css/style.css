@@ -671,6 +671,31 @@ button {
     flex: 1;
     max-width: 200px;
 }
+.agenda-box {
+    background: rgba(255,255,255,0.85);
+    border: 2px solid #000;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-top: 20px;
+}
+.agenda-box h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+}
+.agenda-choix {
+    margin: 12px 0 4px;
+}
+.agenda-liens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 6px;
+}
+.agenda-liens a {
+    text-decoration: none;
+}
 .btn-supprimer {
     color: #ef4444;
     border-color: #ef4444;

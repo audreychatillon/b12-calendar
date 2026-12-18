@@ -79,6 +79,29 @@
 	    {% endfor %}
 	
 	</div>
+
+	<div class="agenda-box">
+	    <h3>
+	        <span class="material-symbols-outlined">event_repeat</span>
+	        Ajouter à mon agenda
+	    </h3>
+	    <p>Les répétitions et concerts apparaissent tout seuls dans ton agenda
+	       (et se mettent à jour). On répond toujours ici.</p>
+
+	    {% for titre, liens in liens_agenda %}
+	        <p class="agenda-choix"><b>{{ titre }}</b></p>
+	        <p class="agenda-liens">
+	            <a class="btn-primary" href="{{ liens.webcal }}">iPhone / Mac</a>
+	            <a class="btn-primary" href="{{ liens.google }}" target="_blank">Google Agenda</a>
+	        </p>
+	        <details>
+	            <summary>Autre agenda (Outlook…)</summary>
+	            <p>Copie cette adresse dans « Ajouter un agenda depuis une URL » :</p>
+	            <input class="form-input" type="text" readonly value="{{ liens.https }}" onclick="this.select()">
+	        </details>
+	    {% endfor %}
+	</div>
+
     <br>
     <a href="/" class="back-calendar">← Retour au calendrier</a>
 </div>
