@@ -157,3 +157,12 @@ Compter 15 minutes. Remplacer `ADRESSE_NEON` et `ADRESSE_ALWAYSDATA` comme à l'
    et **Web > Sites > Redémarrer**.
 
 7. Garder Render (suspendu) et Neon quelques semaines en secours, puis les supprimer.
+
+## Sauvegardes
+
+- **alwaysdata** sauvegarde chaque nuit les fichiers et la base, et garde
+  7 jours de sauvegardes sur l'offre Small. Restauration : **Avancé > Restaurer une sauvegarde**.
+- **Copie à garder soi-même** : **Admin > Télécharger une sauvegarde** donne un `.zip`
+  (toutes les données + tous les PDF). À ranger sur son ordinateur ou son cloud,
+  par exemple une fois par mois. Le fichier `LISEZMOI.txt` du zip explique comment
+  tout remettre en place.
