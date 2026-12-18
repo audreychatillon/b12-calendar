@@ -85,8 +85,8 @@ puis de relancer les deux commandes. **Neon n'est jamais modifié** par ces comm
 ### Le lien admin
 
 Les musiciens n'ont **jamais** rien à saisir : calendrier, inscription et partitions
-restent libres d'accès, et tout le monde peut **ajouter** une répétition ou un concert.
-Seules les pages Modifier et Admin sont réservées.
+restent libres d'accès, et tout le monde peut **ajouter** ou **modifier** une répétition ou un concert.
+Seules les pages Admin (musiciens, setlists) sont réservées.
 
 Pour y accéder, ouvre une fois sur chaque appareil (téléphone, ordinateur) :
 
@@ -94,8 +94,7 @@ Pour y accéder, ouvre une fois sur chaque appareil (téléphone, ordinateur) :
 https://COMPTE.alwaysdata.net/admin?cle=UNE_CLE_SECRETE
 ```
 
-Le navigateur s'en souvient ensuite : le bouton « Admin » apparaît et les
-événements deviennent cliquables pour les modifier. Ne partage pas ce lien. Pour le changer, modifie `ADMIN_CLE`
+Le navigateur s'en souvient ensuite : le bouton « Admin » apparaît. Ne partage pas ce lien. Pour le changer, modifie `ADMIN_CLE`
 dans le site et redémarre-le.
 
 Enregistrer, puis ouvrir `https://COMPTE.alwaysdata.net` pour tester.

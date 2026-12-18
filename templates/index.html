@@ -95,11 +95,11 @@
         	    </div>
 
         	    <div class="info">
-        	        {% if est_admin %}<a href="/edit/{{ event['id'] }}" class="event-link">{% else %}<div class="event-link">{% endif %}
+        	        <a href="/edit/{{ event['id'] }}" class="event-link">
         	            {{ format_date_short(event["date"]) }} à {{ event["heure"] }}<br>
         	            <b>{{ event["titre"] }}</b><br>
         	            {{ event["lieu"] }}
-        	        {% if est_admin %}</a>{% else %}</div>{% endif %}
+        	        </a>
         	    </div>
 
         	    <div class="actions-bottom">
