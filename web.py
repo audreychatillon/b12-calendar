@@ -101,67 +101,6 @@ def proteger_pages_admin():
 
 
 
-def get_status_by_event(event_id):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        SELECT membre_id, statut
-        FROM presences
-        WHERE evenement_id = %s
-    """, (event_id,))
-
-    rows = cursor.fetchall()
-    conn.close()
-
-    status_map = {}
-
-    for row in rows:
-        status_map[row["membre_id"]] = row["statut"]
-
-    return status_map
-
-def get_stats_by_event(event_id):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        SELECT membre_id, statut
-        FROM presences
-        WHERE evenement_id = %s
-    """, (event_id,))
-
-    rows = cursor.fetchall()
-    conn.close()
-
-    stats = {
-        "present": 0,
-        "absent": 0,
-        "pending": 0
-    }
-
-    for row in rows:
-        statut = row["statut"]
-        if statut in stats:
-            stats[statut] += 1
-
-    return stats
-
-
-def get_status(event_id,statut):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        SELECT membre_id
-        FROM presences
-        WHERE evenement_id = %s AND statut = %s
-    """, (event_id,statut))
-
-    resultat = [row["membre_id"] for row in cursor.fetchall()]
-    conn.close()
-    return resultat
-
 def get_events():
     conn = get_connection()
     cursor = conn.cursor()
@@ -721,16 +660,29 @@ def index():
     cursor.execute(query, params)
     events = cursor.fetchall()
 
-    # statut par événement
+    # Réponses de tous les événements du mois, en une seule requête
+    # (avant : deux connexions à la base pour chaque événement).
     status_by_event = {}
     stats_by_event = {}
-    # setlist par concert
     setlist_by_event = {}
     for event in events:
-        event_id = event["id"]
-        status_by_event[event_id] = get_status_by_event(event_id)
-        stats_by_event[event["id"]] = get_stats_by_event(event["id"])
-        setlist_by_event[event_id] = get_setlist_filename(event["date"])
+        status_by_event[event["id"]] = {}
+        stats_by_event[event["id"]] = {"present": 0, "absent": 0, "pending": 0}
+        setlist_by_event[event["id"]] = get_setlist_filename(event["date"])
+
+    if events:
+        cursor.execute("""
+            SELECT evenement_id, membre_id, statut
+            FROM presences
+            WHERE evenement_id = ANY(%s)
+        """, ([event["id"] for event in events],))
+
+        for row in cursor.fetchall():
+            event_id = row["evenement_id"]
+            status_by_event[event_id][row["membre_id"]] = row["statut"]
+            if row["statut"] in stats_by_event[event_id]:
+                stats_by_event[event_id][row["statut"]] += 1
+
     cursor.execute("SELECT id, nom, status FROM membres")
     membres = cursor.fetchall()
 
