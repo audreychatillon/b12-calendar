@@ -675,6 +675,12 @@ button {
     color: #ef4444;
     border-color: #ef4444;
 }
+.btn-supprimer:hover,
+.btn-supprimer:active,
+.btn-supprimer:focus {
+    border-color: #ef4444;
+    background: #fdecec;
+}
 .btn-save {
     background: #ebebeb;
     color: #27ae60;
