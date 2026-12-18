@@ -691,7 +691,13 @@ def partitions():
     return render_template(
         "partitions.html",
         instruments=instruments,
-        morceaux=morceaux
+        morceaux=morceaux,
+        # Pour le menu déroulant : ordre alphabétique, accents et
+        # majuscules ignorés (« Été » se range avec les E)
+        morceaux_tries=sorted(
+            {m["morceau_id"]: m["titre"] for m in morceaux}.items(),
+            key=lambda paire: normalize_text(paire[1])
+        )
     )
 
 
