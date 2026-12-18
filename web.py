@@ -50,15 +50,15 @@ app.jinja_env.globals.update(
 
 # --- Accès administratrice -------------------------------------------------
 # Les musiciens n'ont jamais rien à saisir : ils utilisent le calendrier,
-# l'inscription et les partitions librement.
-# Les pages qui modifient le calendrier (Ajouter, Modifier, Admin) sont
+# l'ajout d'événements, l'inscription et les partitions librement.
+# Les pages Modifier et Admin sont
 # réservées à qui a ouvert une fois le lien secret : /admin?cle=LA_CLE
 # (la clé est la variable d'environnement ADMIN_CLE). Le navigateur s'en
 # souvient ensuite, plus besoin du lien.
 # Sans ADMIN_CLE (cas de Render aujourd'hui), tout reste ouvert comme avant.
 ADMIN_CLE = os.environ.get("ADMIN_CLE", "")
 COOKIE_ADMIN = "b12_admin"
-PAGES_ADMIN = ("/add", "/edit/", "/admin")
+PAGES_ADMIN = ("/edit/", "/admin")
 
 
 def est_admin():
