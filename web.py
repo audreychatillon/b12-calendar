@@ -633,13 +633,113 @@ def admin_morceaux():
     cursor = conn.cursor()
     cursor.execute("SELECT id, titre FROM morceaux ORDER BY LOWER(titre)")
     morceaux = cursor.fetchall()
+    cursor.execute("""
+        SELECT id, morceau_id, instrument, fichier
+        FROM partitions
+        ORDER BY instrument
+    """)
+    partitions_par_morceau = {}
+    for p in cursor.fetchall():
+        partitions_par_morceau.setdefault(p["morceau_id"], []).append(p)
     conn.close()
 
     return render_template(
         "admin_morceaux.html",
         morceaux=morceaux,
+        partitions_par_morceau=partitions_par_morceau,
         erreur=request.args.get("erreur")
     )
+
+
+def supprimer_fichier_partition(fichier):
+    if fichier:
+        chemin = os.path.join(PARTITION_FOLDER, os.path.basename(fichier))
+        if os.path.exists(chemin):
+            os.remove(chemin)
+
+
+@app.route("/admin/morceaux/delete/<int:id>", methods=["POST"])
+def delete_morceau(id):
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT fichier FROM partitions WHERE morceau_id = %s", (id,))
+    fichiers = [p["fichier"] for p in cursor.fetchall()]
+    # Les partitions liées sont supprimées avec le morceau (ON DELETE CASCADE)
+    cursor.execute("DELETE FROM morceaux WHERE id = %s", (id,))
+    conn.commit()
+    conn.close()
+
+    for fichier in fichiers:
+        supprimer_fichier_partition(fichier)
+
+    return redirect("/admin/morceaux")
+
+
+@app.route("/admin/partitions/delete/<int:id>", methods=["POST"])
+def delete_partition(id):
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM partitions WHERE id = %s RETURNING fichier", (id,))
+    partition = cursor.fetchone()
+    conn.commit()
+    conn.close()
+
+    if partition:
+        supprimer_fichier_partition(partition["fichier"])
+
+    return redirect("/admin/morceaux")
+
+
+@app.route("/admin/partitions/move/<int:id>", methods=["POST"])
+def move_partition(id):
+
+    cible_id = request.form.get("morceau_id", type=int)
+    if not cible_id:
+        return redirect("/admin/morceaux")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT id, morceau_id, instrument, fichier FROM partitions WHERE id = %s",
+        (id,)
+    )
+    partition = cursor.fetchone()
+    cursor.execute("SELECT id, titre FROM morceaux WHERE id = %s", (cible_id,))
+    cible = cursor.fetchone()
+
+    if not partition or not cible or partition["morceau_id"] == cible_id:
+        conn.close()
+        return redirect("/admin/morceaux")
+
+    cursor.execute("""
+        SELECT id FROM partitions
+        WHERE morceau_id = %s AND instrument = %s
+    """, (cible_id, partition["instrument"]))
+    if cursor.fetchone():
+        conn.close()
+        return redirect(url_for(
+            "admin_morceaux",
+            erreur=f"« {cible['titre']} » a déjà une partition de "
+                   f"{partition['instrument']}. Supprime l'une des deux d'abord."
+        ))
+
+    # Le nom du fichier contient le numéro du morceau : on le renomme aussi
+    nouveau = f"partition_{cible_id}_{id}.pdf"
+    ancien_chemin = os.path.join(PARTITION_FOLDER, os.path.basename(partition["fichier"] or ""))
+    if partition["fichier"] and os.path.exists(ancien_chemin):
+        os.replace(ancien_chemin, os.path.join(PARTITION_FOLDER, nouveau))
+
+    cursor.execute(
+        "UPDATE partitions SET morceau_id = %s, fichier = %s WHERE id = %s",
+        (cible_id, nouveau, id)
+    )
+    conn.commit()
+    conn.close()
+
+    return redirect("/admin/morceaux")
 
 @app.route("/admin/morceaux/update/<int:id>", methods=["POST"])
 def update_morceau(id):
