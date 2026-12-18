@@ -697,8 +697,21 @@ def partitions():
         morceaux_tries=sorted(
             {m["morceau_id"]: m["titre"] for m in morceaux}.items(),
             key=lambda paire: normalize_text(paire[1])
-        )
+        ),
+        partitions_par_instrument=regrouper_par_instrument(morceaux)
     )
+
+
+def regrouper_par_instrument(morceaux):
+    """[(instrument, [(titre, fichier), ...]), ...] trié par ordre alphabétique."""
+    par_instrument = {}
+    for m in morceaux:
+        if m["instrument"] and m["fichier"]:
+            par_instrument.setdefault(m["instrument"], []).append((m["titre"], m["fichier"]))
+    return [
+        (instrument, sorted(liste, key=lambda t: normalize_text(t[0])))
+        for instrument, liste in sorted(par_instrument.items(), key=lambda t: normalize_text(t[0]))
+    ]
 
 
 @app.route("/partitions/remplacer", methods=["POST"])
