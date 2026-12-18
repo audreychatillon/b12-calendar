@@ -90,6 +90,14 @@ body {
     padding: 2px 6px;
     border-radius: 4px;
 }
+.form-hint {
+    font-size: 0.85rem;
+    color: #333;
+    background: rgba(255,255,255,0.6);
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin: 4px 0 10px;
+}
 /* --- ------------------------------------------------------------------------------------------------------ */
 /* --- le type de bouton primary dans certains menus -------------------------------------------------------- */
 .btn-primary {
