@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Partition déjà présente</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+
+<body>
+
+<header class="site-header">
+    <h1 class="site-title">
+    <span class="material-symbols-outlined">library_music</span>
+    Partitions</h1>
+    <img src="{{ url_for('static', filename='img/b12.png') }}"
+         class="site-logo"
+         alt="B12 logo">
+</header>
+
+<div class="b12cd-bg">
+<div class="page">
+
+    <h2>Cette partition existe déjà</h2>
+
+    <p class="form-hint">
+        Il y a déjà une partition de <b>{{ instrument }}</b>
+        pour <b>{{ titre }}</b>.
+    </p>
+
+    <p>
+        <a href="{{ url_for('fichier_partition', filename=fichier_actuel) }}"
+           target="_blank">📄 Voir la partition actuelle</a>
+    </p>
+
+    <form method="POST" action="/partitions/remplacer">
+        <input type="hidden" name="jeton" value="{{ jeton }}">
+        <input type="hidden" name="partition_id" value="{{ partition_id }}">
+        <button type="submit" class="btn-primary">
+            <span class="material-symbols-outlined">swap_horiz</span>
+            Remplacer par ma nouvelle partition
+        </button>
+    </form>
+
+    <br>
+
+    <form method="POST" action="/partitions/annuler">
+        <input type="hidden" name="jeton" value="{{ jeton }}">
+        <button type="submit" class="btn-primary">
+            <span class="material-symbols-outlined">undo</span>
+            Garder l'ancienne
+        </button>
+    </form>
+
+</div>
+</div>
+
+</body>
+</html>
