@@ -25,6 +25,69 @@
 </header>
 <div class="b12cd-bg">
 <div class="page">
+<h2>Partitions disponibles</h2>
+
+<label class="form-label" for="choix-morceau">Par morceau</label>
+<select id="choix-morceau" class="form-input choix-partitions">
+    <option value="">Choisir un morceau</option>
+
+    {% for morceau_id, titre in morceaux_tries %}
+        <option value="{{ morceau_id }}">
+            {{ titre }}
+        </option>
+    {% endfor %}
+</select>
+
+<label class="form-label" for="choix-instrument">Par instrument</label>
+<select id="choix-instrument" class="form-input choix-partitions">
+    <option value="">Choisir un instrument</option>
+
+    {% for instrument, liste in partitions_par_instrument %}
+        <option value="{{ loop.index }}">
+            {{ instrument }} ({{ liste | length }})
+        </option>
+    {% endfor %}
+</select>
+
+<div id="partitions-morceau">
+    {% for groupe in morceaux | groupby("morceau_id") %}
+        {% set premiere_partition = groupe.list[0] %}
+        <div class="morceau-partitions"
+             data-morceau="{{ groupe.grouper }}"
+             style="display: none;">
+            <h3>{{ premiere_partition["titre"] }}</h3>
+            {% for partition in groupe.list %}
+                {% if partition["instrument"] %}
+                    <div>
+                        <strong>{{ partition["instrument"] }}</strong>
+                        {% if partition["fichier"] %}
+                            <a href="{{ url_for('fichier_partition', filename=partition['fichier']) }}"
+                               target="_blank">📄 Voir la partition</a>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endfor %}
+
+    {% for instrument, liste in partitions_par_instrument %}
+        <div class="morceau-partitions"
+             data-instrument="{{ loop.index }}"
+             style="display: none;">
+            <h3>{{ instrument }}</h3>
+            {% for titre, fichier in liste %}
+                <div>
+                    <strong>{{ titre }}</strong>
+                    <a href="{{ url_for('fichier_partition', filename=fichier) }}"
+                       target="_blank">📄 Voir la partition</a>
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</div>
+
+<hr>
+
 <h2>Ajouter une partition</h2>
 	
 <form method="POST" enctype="multipart/form-data">
@@ -89,67 +152,32 @@
 
 </form>
 
-<hr>
-
-<h2>Partitions disponibles</h2>
-
-<select id="choix-morceau" class="form-input">
-    <option value="">Choisir un morceau</option>
-
-    {% for morceau_id, titre in morceaux_tries %}
-        <option value="{{ morceau_id }}">
-            {{ titre }}
-        </option>
-    {% endfor %}
-</select>
-
-<div id="partitions-morceau">
-    {% for groupe in morceaux | groupby("morceau_id") %}
-        {% set premiere_partition = groupe.list[0] %}
-        <div class="morceau-partitions"
-             data-morceau="{{ groupe.grouper }}"
-             style="display: none;">
-            <h3>{{ premiere_partition["titre"] }}</h3>
-            {% set a_une_partition = false %}
-            {% for partition in groupe.list %}
-                {% if partition["instrument"] %}
-                    {% set a_une_partition = true %}
-                    <div>
-                        <strong>{{ partition["instrument"] }}</strong>
-                        {% if partition["fichier"] %}
-                            <a href="{{ url_for('fichier_partition', filename=partition['fichier']) }}"
-                               target="_blank">📄 Voir la partition</a>
-                        {% endif %}
-                    </div>
-                {% endif %}
-            {% endfor %}
-        </div>
-    {% endfor %}
-</div>
-
     <br>
     <a href="/" class="back-calendar">← Retour au calendrier</a>
 </div>
 </div>
 
 <script>
-document.getElementById("choix-morceau").addEventListener("change", function() {
-
-    const morceauId = this.value;
-
+// Choisir un morceau OU un instrument : l'autre menu se remet à zéro
+function afficherPartitions(menu, attribut, autreMenuId) {
+    document.getElementById(autreMenuId).value = "";
     document.querySelectorAll(".morceau-partitions").forEach(function(bloc) {
         bloc.style.display = "none";
     });
-
-    if (morceauId) {
+    if (menu.value) {
         const bloc = document.querySelector(
-            '.morceau-partitions[data-morceau="' + morceauId + '"]'
+            '.morceau-partitions[' + attribut + '="' + menu.value + '"]'
         );
-
         if (bloc) {
             bloc.style.display = "block";
         }
     }
+}
+document.getElementById("choix-morceau").addEventListener("change", function() {
+    afficherPartitions(this, "data-morceau", "choix-instrument");
+});
+document.getElementById("choix-instrument").addEventListener("change", function() {
+    afficherPartitions(this, "data-instrument", "choix-morceau");
 });
 </script>
 
