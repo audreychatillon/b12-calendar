@@ -4,6 +4,8 @@ from calendar import monthrange
 from db import get_connection
 from werkzeug.utils import secure_filename
 import hmac
+import secrets
+import time
 import locale
 import os
 import unicodedata
@@ -147,6 +149,26 @@ def fichier_setlist(filename):
 @app.route("/fichiers/partitions/<path:filename>")
 def fichier_partition(filename):
     return send_from_directory(PARTITION_FOLDER, filename)
+
+
+# Partitions envoyées en attente de confirmation (« remplacer l'ancienne ? »)
+ATTENTE_FOLDER = os.path.join(DOSSIER_FICHIERS, "attente")
+os.makedirs(ATTENTE_FOLDER, exist_ok=True)
+
+
+def chemin_attente(jeton):
+    if len(jeton) != 32 or any(c not in "0123456789abcdef" for c in jeton):
+        return None
+    return os.path.join(ATTENTE_FOLDER, f"{jeton}.pdf")
+
+
+def nettoyer_attente():
+    """Supprime les fichiers en attente oubliés depuis plus d'un jour."""
+    limite = time.time() - 24 * 3600
+    for nom in os.listdir(ATTENTE_FOLDER):
+        chemin = os.path.join(ATTENTE_FOLDER, nom)
+        if os.path.getmtime(chemin) < limite:
+            os.remove(chemin)
 
 
 def normalize_text(text):
@@ -378,22 +400,21 @@ def partitions():
         partition = cursor.fetchone()
         
         if partition:
-            partition_id = partition["id"]
-        
-            # Nom du fichier basé sur l'ID de la partition
-            filename = f"partition_{morceau_id}_{partition_id}.pdf"        
+            # La partition existe déjà : on garde le nouveau fichier de côté
+            # et on demande au musicien s'il veut remplacer l'ancienne.
+            conn.close()
+            nettoyer_attente()
+            jeton = secrets.token_hex(16)
+            file.save(os.path.join(ATTENTE_FOLDER, f"{jeton}.pdf"))
+            return render_template(
+                "partition_existe.html",
+                titre=morceau["titre"],
+                instrument=instrument,
+                partition_id=partition["id"],
+                fichier_actuel=f"partition_{morceau_id}_{partition['id']}.pdf",
+                jeton=jeton
+            )
 
-            # Remplace le fichier existant
-            filepath = os.path.join(PARTITION_FOLDER, filename)
-            file.save(filepath)
-        
-            cursor.execute("""
-                UPDATE partitions
-                SET fichier = %s,
-                    date_ajout = CURRENT_TIMESTAMP
-                WHERE id = %s
-            """, (filename, partition_id))
-        
         else:
             # Crée d'abord la partition pour obtenir son ID
             cursor.execute("""
@@ -463,6 +484,48 @@ def partitions():
         instruments=instruments,
         morceaux=morceaux
     )
+
+
+@app.route("/partitions/remplacer", methods=["POST"])
+def remplacer_partition():
+    jeton = request.form.get("jeton", "")
+    partition_id = request.form.get("partition_id", type=int)
+    attente = chemin_attente(jeton)
+
+    if not attente or not partition_id or not os.path.exists(attente):
+        return redirect("/partitions")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT morceau_id FROM partitions WHERE id = %s", (partition_id,)
+    )
+    partition = cursor.fetchone()
+    if not partition:
+        conn.close()
+        os.remove(attente)
+        return redirect("/partitions")
+
+    filename = f"partition_{partition['morceau_id']}_{partition_id}.pdf"
+    os.replace(attente, os.path.join(PARTITION_FOLDER, filename))
+    cursor.execute("""
+        UPDATE partitions
+        SET fichier = %s,
+            date_ajout = CURRENT_TIMESTAMP
+        WHERE id = %s
+    """, (filename, partition_id))
+    conn.commit()
+    conn.close()
+
+    return redirect("/partitions")
+
+
+@app.route("/partitions/annuler", methods=["POST"])
+def annuler_partition():
+    attente = chemin_attente(request.form.get("jeton", ""))
+    if attente and os.path.exists(attente):
+        os.remove(attente)
+    return redirect("/partitions")
 
 
 @app.route("/membres")
