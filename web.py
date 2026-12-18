@@ -238,7 +238,24 @@ def edit(id):
     event = cursor.fetchone()
     conn.close()
 
+    if not event:
+        return redirect("/")
+
     return render_template("edit.html", event=event, id=id)
+
+@app.route("/delete/<int:id>", methods=["POST"])
+def delete_event(id):
+    conn = get_connection()
+    cursor = conn.cursor()
+    # Les réponses des musiciens sont supprimées avec (ON DELETE CASCADE)
+    cursor.execute("DELETE FROM evenements WHERE id = %s RETURNING date", (id,))
+    event = cursor.fetchone()
+    conn.commit()
+    conn.close()
+
+    if event:
+        return redirect(f"/?mois={event['date'][:7]}")
+    return redirect("/")
 
 @app.route("/presence", methods=["POST"])
 def presence():

@@ -671,6 +671,10 @@ button {
     flex: 1;
     max-width: 200px;
 }
+.btn-supprimer {
+    color: #ef4444;
+    border-color: #ef4444;
+}
 .btn-save {
     background: #ebebeb;
     color: #27ae60;
