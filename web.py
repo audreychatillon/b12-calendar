@@ -702,6 +702,73 @@ def partitions():
     )
 
 
+def nom_de_fichier(texte):
+    """Un nom lisible et sans caractères gênants pour un fichier du zip."""
+    texte = unicodedata.normalize("NFC", texte or "").strip()
+    return "".join(c if c.isalnum() or c in " -_'().," else "_" for c in texte)[:80] or "sans titre"
+
+
+def envoyer_zip(partitions, nom_zip):
+    """partitions : [(nom dans le zip, fichier sur le disque)]"""
+    tampon = tempfile.SpooledTemporaryFile(max_size=20 * 1024 * 1024)
+    deja = set()
+    with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as archive:
+        for nom, fichier in partitions:
+            chemin = os.path.join(PARTITION_FOLDER, os.path.basename(fichier or ""))
+            if not fichier or not os.path.isfile(chemin):
+                continue
+            nom_final, n = f"{nom}.pdf", 2
+            while nom_final in deja:
+                nom_final, n = f"{nom} ({n}).pdf", n + 1
+            deja.add(nom_final)
+            archive.write(chemin, nom_final)
+    tampon.seek(0)
+    return send_file(
+        tampon, mimetype="application/zip",
+        as_attachment=True, download_name=f"{nom_de_fichier(nom_zip)}.zip"
+    )
+
+
+@app.route("/partitions/zip/morceau/<int:morceau_id>")
+def zip_morceau(morceau_id):
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT titre FROM morceaux WHERE id = %s", (morceau_id,))
+    morceau = cursor.fetchone()
+    cursor.execute(
+        "SELECT instrument, fichier FROM partitions WHERE morceau_id = %s", (morceau_id,)
+    )
+    partitions = cursor.fetchall()
+    conn.close()
+    if not morceau:
+        return redirect("/partitions")
+    titre = morceau["titre"]
+    return envoyer_zip(
+        [(nom_de_fichier(f"{titre} - {p['instrument']}"), p["fichier"]) for p in partitions],
+        titre
+    )
+
+
+@app.route("/partitions/zip/instrument")
+def zip_instrument():
+    instrument = request.args.get("nom", "").strip()
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT morceaux.titre, partitions.fichier
+        FROM partitions JOIN morceaux ON morceaux.id = partitions.morceau_id
+        WHERE partitions.instrument = %s
+    """, (instrument,))
+    partitions = cursor.fetchall()
+    conn.close()
+    if not instrument or not partitions:
+        return redirect("/partitions")
+    return envoyer_zip(
+        [(nom_de_fichier(f"{p['titre']} - {instrument}"), p["fichier"]) for p in partitions],
+        f"Partitions {instrument}"
+    )
+
+
 def regrouper_par_instrument(morceaux):
     """[(instrument, [(titre, fichier), ...]), ...] trié par ordre alphabétique."""
     par_instrument = {}
