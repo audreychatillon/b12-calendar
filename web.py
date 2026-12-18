@@ -1,11 +1,14 @@
-from flask import Flask, render_template, request, redirect, send_from_directory, url_for
+from flask import Flask, render_template, request, redirect, send_from_directory, send_file, url_for
 from datetime import date,timedelta, datetime
 from calendar import monthrange
 from zoneinfo import ZoneInfo
 from urllib.parse import quote
 from db import get_connection
+from psycopg import sql
 from werkzeug.utils import secure_filename
 import hmac
+import tempfile
+import zipfile
 import secrets
 import time
 import locale
@@ -911,6 +914,77 @@ def update_morceau(id):
     conn.close()
 
     return redirect("/admin/morceaux")
+
+# --- Sauvegarde téléchargeable ---------------------------------------------
+# Un fichier .zip avec toutes les données (donnees.sql) et tous les PDF.
+# Restauration : voir LISEZMOI.txt dans le zip.
+TABLES_SAUVEGARDE = ["membres", "evenements", "morceaux", "partitions", "presences"]
+TABLES_AVEC_ID = ["membres", "evenements", "morceaux", "partitions"]
+
+LISEZMOI_SAUVEGARDE = """Sauvegarde du calendrier B12 du {date}
+
+Contenu :
+  donnees.sql   musiciens, evenements, reponses, morceaux, partitions
+  setlists/     les PDF des setlists
+  partitions/   les PDF des partitions
+
+Pour tout remettre dans une base vide (terminal alwaysdata) :
+  psql "ADRESSE_BASE" -f ~/b12-calendar/schema.sql
+  psql "ADRESSE_BASE" -f donnees.sql
+puis copier setlists/ et partitions/ dans le dossier DOSSIER_FICHIERS
+(par exemple ~/donnees-b12/).
+"""
+
+
+def exporter_sql(conn):
+    cursor = conn.cursor()
+    lignes = ["-- Sauvegarde du calendrier B12", "BEGIN;"]
+    for table in TABLES_SAUVEGARDE:
+        cursor.execute(
+            sql.SQL("SELECT * FROM {} ORDER BY 1").format(sql.Identifier(table))
+        )
+        for row in cursor.fetchall():
+            lignes.append(sql.SQL("INSERT INTO {} ({}) VALUES ({});").format(
+                sql.Identifier(table),
+                sql.SQL(", ").join(sql.Identifier(c) for c in row.keys()),
+                sql.SQL(", ").join(sql.Literal(v) for v in row.values()),
+            ).as_string(conn))
+    for table in TABLES_AVEC_ID:
+        lignes.append(
+            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+            f"COALESCE((SELECT MAX(id) FROM {table}), 1));"
+        )
+    lignes.append("COMMIT;")
+    return "\n".join(lignes) + "\n"
+
+
+@app.route("/admin/sauvegarde")
+def telecharger_sauvegarde():
+    conn = get_connection()
+    donnees = exporter_sql(conn)
+    conn.close()
+
+    aujourdhui = date.today().isoformat()
+    # Un seul fichier temporaire, réécrit à chaque téléchargement
+    # (hors des dossiers publics, et sans accumulation)
+    chemin_zip = os.path.join(tempfile.gettempdir(), "b12-sauvegarde.zip")
+    with zipfile.ZipFile(chemin_zip, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("LISEZMOI.txt", LISEZMOI_SAUVEGARDE.format(date=aujourdhui))
+        archive.writestr("donnees.sql", donnees)
+        for dossier, nom in ((SETLIST_FOLDER, "setlists"), (PARTITION_FOLDER, "partitions")):
+            for pdf in sorted(os.listdir(dossier)):
+                chemin = os.path.join(dossier, pdf)
+                if os.path.isfile(chemin):
+                    archive.write(chemin, f"{nom}/{pdf}")
+
+    return send_file(
+        chemin_zip,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name=f"sauvegarde-b12-{aujourdhui}.zip",
+        max_age=0,
+    )
+
 
 @app.route("/admin/setlists")
 def admin_setlists():
