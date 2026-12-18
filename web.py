@@ -1201,6 +1201,92 @@ def admin_ajout_partitions():
     )
 
 
+@app.route("/admin/partitions/instrument", methods=["GET", "POST"])
+def admin_ajout_partitions_instrument():
+    """Même chose que l'ajout par morceau, mais pour un instrument :
+    tous les morceaux sont listés, avec ✅ ou — pour cet instrument."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    instruments = set(instruments_actifs(cursor))
+    cursor.execute("SELECT DISTINCT instrument FROM partitions WHERE instrument != ''")
+    instruments |= {p["instrument"] for p in cursor.fetchall()}
+    instruments = sorted(instruments, key=normalize_text)
+
+    instrument = (request.form.get("instrument") if request.method == "POST"
+                  else request.args.get("instrument", "")).strip()
+    # Instrument déjà connu (majuscules et accents ignorés) ou nouveau
+    instrument = next(
+        (i for i in instruments if normalize_text(i) == normalize_text(instrument)),
+        instrument
+    )
+
+    resultat = None
+    if request.method == "POST" and instrument:
+        ajoutees, remplacees, refuses = [], [], []
+        for champ, fichier in request.files.items():
+            if not champ.startswith("fichier::") or not fichier.filename:
+                continue
+            try:
+                morceau_id = int(champ[len("fichier::"):])
+            except ValueError:
+                continue
+            cursor.execute("SELECT id, titre FROM morceaux WHERE id = %s", (morceau_id,))
+            morceau = cursor.fetchone()
+            if not morceau:
+                continue
+            if not fichier.filename.lower().endswith(".pdf"):
+                refuses.append(morceau["titre"])
+                continue
+
+            cursor.execute(
+                "SELECT id FROM partitions WHERE morceau_id = %s AND instrument = %s",
+                (morceau_id, instrument)
+            )
+            existante = cursor.fetchone()
+            if existante:
+                partition_id = existante["id"]
+                remplacees.append(morceau["titre"])
+            else:
+                cursor.execute("""
+                    INSERT INTO partitions (morceau_id, instrument, fichier)
+                    VALUES (%s, %s, '') RETURNING id
+                """, (morceau_id, instrument))
+                partition_id = cursor.fetchone()["id"]
+                ajoutees.append(morceau["titre"])
+
+            nom = f"partition_{morceau_id}_{partition_id}.pdf"
+            fichier.save(os.path.join(PARTITION_FOLDER, nom))
+            cursor.execute("""
+                UPDATE partitions SET fichier = %s, date_ajout = CURRENT_TIMESTAMP
+                WHERE id = %s
+            """, (nom, partition_id))
+        conn.commit()
+        resultat = {
+            "instrument": instrument,
+            "ajoutees": sorted(ajoutees, key=normalize_text),
+            "remplacees": sorted(remplacees, key=normalize_text),
+            "refuses": refuses,
+        }
+
+    morceaux = []
+    if instrument:
+        cursor.execute("""
+            SELECT m.id, m.titre, p.fichier
+            FROM morceaux m
+            LEFT JOIN partitions p
+                   ON p.morceau_id = m.id AND p.instrument = %s AND p.fichier != ''
+        """, (instrument,))
+        morceaux = sorted(cursor.fetchall(), key=lambda m: normalize_text(m["titre"]))
+    conn.close()
+
+    return render_template(
+        "admin_partitions_instrument.html",
+        instruments=instruments, instrument=instrument,
+        nouveau=bool(instrument) and instrument not in instruments,
+        morceaux=morceaux, resultat=resultat
+    )
+
+
 @app.route("/admin/lieux")
 def admin_lieux():
     return render_template(
